@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Steam AI Agent 1.9.1 UI Harness</title>
+<style>
+  body { margin: 0; background: #1b2838; min-height: 100vh; font-family: Arial, sans-serif; }
+  #info { color: #fff; padding: 12px; font-size: 13px; opacity: .8; }
+</style>
+</head>
+<body>
+<div id="info">Steam AI Agent 1.9.1 UI 冒烟测试页（GM API Mock）</div>
+<script>
+  // ==== Tampermonkey GM API Mock ====
+  window.GM_info = { script: { version: '1.9.1' } };
+  window._gmStore = {};
+  window.GM_getValue = (k, d) => (k in window._gmStore ? window._gmStore[k] : d);
+  window.GM_setValue = (k, v) => { window._gmStore[k] = v; };
+  window.GM_addStyle = (css) => {
+    const s = document.createElement('style');
+    s.textContent = css;
+    document.head.appendChild(s);
+  };
+  window.GM_xmlhttpRequest = (opts) => {
+    if (opts.onerror) opts.onerror(new Error('offline harness'));
+  };
+  window.unsafeWindow = window;
+</script>
+<script src="../steam-ai-agent-1.9.1.user.js"></script>
+</body>
+</html>

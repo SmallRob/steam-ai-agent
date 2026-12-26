@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AI 搜索浮窗 · 跨域镜像提示（视觉夹具）</title>
+<style>
+  html,body{margin:0;height:100%;background:#1b2838;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  #hint{position:fixed;left:16px;bottom:16px;color:#8fa3bf;font-size:12px;z-index:1}
+</style>
+</head>
+<body>
+<div id="hint">夹具：社区域（steamcommunity.com）下搜索浮窗读到「跨域镜像」游戏库</div>
+
+<script src="../libs/saa-search.lib.js"></script>
+<script>
+/* ---- 模拟宿主注入：社区域拿不到本域 IDB，改用商店域的跨域 GM 镜像 ---- */
+window.SAASearch.setProviders({
+  getLibrary: async function () {
+    return {
+      games: [
+        { appid: 1086940, name: '博德之门3', playtime_forever: 1234, year: 2019, storyHours: 90 },
+        { appid: 1245620, name: '艾尔登法环', playtime_forever: 600, year: 2022, storyHours: 70 },
+        { appid: 1091500, name: '赛博朋克 2077', playtime_forever: 0, year: 2020, storyHours: 40 },
+      ],
+      note: '跨域镜像 · 快照 2 天前（可能已过期）—— 商店域缓存同步而来，社区页可直接搜索',
+    };
+  },
+  getNews: async function () {
+    return [
+      { title: '《博德之门3》第 8 号补丁修复 40 余处战斗 Bug', url: 'https://www.gamersky.com/news/202610/1.shtml', source: '游民星空', date: '2026-10-20', summary: '官方发布第 8 号补丁的完整改动列表。' },
+      { title: 'Steam 冬季特卖开启，数千款游戏打折', url: 'https://store.steampowered.com/news/1', source: 'Steam', date: '2026-10-19', summary: '折扣名单公开。' },
+    ];
+  },
+});
+window.SAASearch.setHandlers({ onAnalyze: function () {} });
+
+window.SAASearch.openWindow();
+setTimeout(function () {
+  var input = document.querySelector('.sa-search-input');
+  input.value = '博德';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.focus();
+}, 150);
+</script>
+</body>
+</html>

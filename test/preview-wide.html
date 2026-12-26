@@ -1,0 +1,118 @@
+<!doctype html>
+<!--
+  v1.44.0 宽屏浮窗视觉/交互自检页（不参与发布，纯本地预览）
+  用法：
+    msedge --headless=new --disable-gpu --force-device-scale-factor=1.5       --window-size=1440,900 --virtual-time-budget=6000       --screenshot="C:\tmp\wide.png" "file:///.../test/preview-wide.html"
+  哈希：
+    无        → 宽屏浮窗 + 假会话（含工具过程 + Markdown 表格）
+    #side     → 同一会话的侧栏形态
+    #welcome  → 宽屏 + 空会话（欢迎页 / 建议问题两列）
+    #diag     → 关过渡后派发 PointerEvent / KeyboardEvent，校验拖动、双击回正、Ctrl+Shift+W、Esc
+  说明：GM_* 全部本地 stub，数据来自本文件内的种子会话，不发任何网络请求。
+-->
+
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Steam AI Agent · 宽屏预览</title>
+<style>
+  html,body{margin:0;height:100%;font-family:"Motiva Sans",Arial,sans-serif;}
+  body{background:
+    radial-gradient(900px 480px at 18% 8%, rgba(59,130,246,.28), transparent 60%),
+    linear-gradient(140deg,#0b1220,#111827 45%,#1e1b4b);}
+  .fake{position:absolute;inset:0;padding:28px;color:#94a3b8;font-size:13px;}
+  .fake-bar{height:36px;border-radius:8px;background:rgba(255,255,255,.05);margin-bottom:18px;}
+  .fake-card{height:150px;border-radius:12px;background:rgba(255,255,255,.04);margin-bottom:12px;}
+</style>
+<script>
+  const store = Object.create(null);
+  const seedConv = {
+    id: 'conv_demo', title: '愿望单里哪个游戏史低折扣最高？', agentId: 'builtin_default', modelId: null,
+    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    messages: [
+      { id: 'm1', role: 'user', content: '我希望单愿哪个游戏折扣力度最大?', timestamp: Date.now() - 90000 },
+      { id: 'm2', role: 'assistant', timestamp: Date.now() - 60000,
+        content: '我查了愿望单里**当前正在打折**的游戏，第一页（25 款）中折扣力度最大的是：\n\n| 游戏 | 当前折扣 | 现价 | 原价 |\n| --- | ---: | ---: | ---: |\n| Kingdom Come: Deliverance | 85% | ¥16.65 | ¥111 |\n| Anno 1800 | 75% | ¥49.50 | ¥198 |\n| Super Robot Wars 30 | 70% | ¥158.40 | ¥528 |\n| DARK SOULS™: REMASTERED | 50% | ¥99 | ¥198 |\n| Age of Empires II: Definitive Edition | 33% | ¥125.96 | ¥188 |\n\n当前折扣力度最大的是 **《Kingdom Come: Deliverance》**，85% 折扣，现价 ¥16.65。\n\n不过你的愿望单共 203 款，这次只查了前 25 款。要我继续翻页把剩下的都查完，再给你最终答案吗？',
+        toolCalls: [
+          { name: 'getWishlistDeals', arguments: { page: 1 }, running: false, durationMs: 1860, result: { success: true, data: { items: 25, discounted: 7 } } }
+        ] }
+    ]
+  };
+  if (location.hash === '#welcome') { seedConv.messages = []; seedConv.title = '新对话'; }
+  store['sa_conversations_v2'] = JSON.stringify({ conv_demo: seedConv });
+  store['sa_current_conv'] = 'conv_demo';
+  store['sa_panel_wide'] = location.hash !== '#side';
+  window.GM_addStyle = (css) => { const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); return s; };
+  window.GM_getValue = (k, d) => (k in store ? store[k] : d);
+  window.GM_setValue = (k, v) => { store[k] = v; };
+  window.GM_xmlhttpRequest = () => {};
+  window.GM_info = { script: { version: '1.44.0' } };
+  window.GM_getResourceText = () => '';
+  window.unsafeWindow = window;
+  window.addEventListener('error', (e) => { (window.__errs = window.__errs || []).push(String(e.message)); });
+</script>
+</head><body>
+  <div class="fake"><div class="fake-bar"></div><div class="fake-card"></div><div class="fake-card"></div></div>
+  <script src="../steam-ai-agent.user.js"></script>
+  <script>
+    setTimeout(() => {
+      try {
+        window.SteamAgent.open();
+        if (location.hash !== '#side') window.SteamAgent.setWide(true);
+        const errs = window.__errs || [];
+        if (errs.length) document.title = 'ERR: ' + errs.slice(0, 3).join(' | ');
+      } catch (e) { document.title = 'THROW: ' + e.message; }
+    }, 700);
+  </script>
+
+  <script>
+  if (location.hash === '#diag') {
+    const st = document.createElement('style');
+    st.textContent = '#sa-panel, #sa-panel.sa-wide { transition: none !important; }';
+    document.head.appendChild(st);
+    const out = [];
+    const panel = () => document.getElementById('sa-panel');
+    const rectOf = () => panel().getBoundingClientRect();
+    const ev = (t, x, y) => new PointerEvent(t, {bubbles:true, button:0, clientX:x, clientY:y, pointerId:1});
+    let r0;
+    setTimeout(() => {
+      const p = panel(); const header = p.querySelector('.sa-header');
+      r0 = rectOf();
+      out.push('wide=' + window.SteamAgent.isWide());
+      out.push('r0=' + [r0.left, r0.top, r0.width, r0.height].map(Math.round).join(','));
+      header.dispatchEvent(ev('pointerdown', r0.left + 140, r0.top + 20));
+      header.dispatchEvent(ev('pointermove', r0.left + 240, r0.top + 90));
+      setTimeout(() => {
+        const r1 = rectOf();
+        out.push('moved=' + Math.round(r1.left - r0.left) + ',' + Math.round(r1.top - r0.top));
+        panel().querySelector('.sa-header').dispatchEvent(ev('pointerup', 0, 0));
+        panel().querySelector('.sa-header').dispatchEvent(new MouseEvent('dblclick', {bubbles:true}));
+        setTimeout(() => {
+          const r2 = rectOf();
+          out.push('reset=' + Math.round(r2.left - r0.left) + ',' + Math.round(r2.top - r0.top));
+          document.dispatchEvent(new KeyboardEvent('keydown', {key:'W', ctrlKey:true, shiftKey:true, bubbles:true}));
+          out.push('afterKey=' + window.SteamAgent.isWide() + ',w=' + Math.round(rectOf().width));
+          document.dispatchEvent(new KeyboardEvent('keydown', {key:'W', ctrlKey:true, shiftKey:true, bubbles:true}));
+          out.push('again=' + window.SteamAgent.isWide());
+          document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
+          out.push('afterEsc=' + window.SteamAgent.isWide());
+          out.push('lock=' + document.body.classList.contains('sa-wide-lock'));
+          document.title = 'DIAG ' + out.join(' ');
+        }, 120);
+      }, 120);
+    }, 900);
+  }
+  </script>
+
+  <script>
+  if (location.hash.indexOf('overflow') >= 0) {
+    setTimeout(() => {
+      const bad = [];
+      document.querySelectorAll('#sa-panel, #sa-panel *').forEach(el => {
+        const r = el.getBoundingClientRect();
+        if (r.height > 0 && r.height <= 10 && r.width > 300) {
+          bad.push((el.className || el.tagName) + ':' + Math.round(r.top) + ',' + Math.round(r.left) + ',' + Math.round(r.height) + 'x' + Math.round(r.width) + ' bg=' + getComputedStyle(el).backgroundColor + ' img=' + (getComputedStyle(el).backgroundImage || '').slice(0, 40));
+        }
+      });
+      document.title = 'BAR ' + bad.slice(0, 10).join(' | ');
+    }, 1500);
+  }
+  </script>
+</body></html>

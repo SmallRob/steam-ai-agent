@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Steam AI Agent · 热点浮窗增强搜索（视觉夹具）</title>
+<style>
+  html,body{margin:0;height:100%;background:#1b2838;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  #hint{position:fixed;left:16px;bottom:16px;color:#8fa3bf;font-size:12px;z-index:1}
+</style>
+</head>
+<body>
+<div id="hint">夹具：加载真实 lib + 模拟宿主注入的 webSearch / chat</div>
+
+<script src="../libs/saa-game-news.lib.js"></script>
+<script>
+/* ---- 模拟宿主环境 ---- */
+window.GM_xmlhttpRequest = function (opt) {
+  setTimeout(function () {
+    opt.onload({
+      status: 200,
+      responseText: '<rss>' + [
+        '<item><title>《博德之门3》新补丁修复 40 余处战斗 Bug</title><link>https://www.gamersky.com/news/202610/1.shtml</link><description>官方发布第 8 号补丁。</description></item>',
+        '<item><title>《艾尔登法环：黑夜君临》DLC 销量破 300 万</title><link>https://www.gcores.com/articles/999</link><description>首周销量公布。</description></item>',
+        '<item><title>Steam 冬季特卖开启，数千款游戏打折</title><link>https://store.steampowered.com/news/1</link><description>折扣名单公开。</description></item>',
+      ].map(function (x) { return '<item>' + x.slice(6) + '</item>'; }).join('') + '</rss>',
+    });
+  }, 10);
+};
+
+/* ---- 模拟宿主的检索能力（对齐主脚本真实注入的形状） ---- */
+var WEB = [
+  { title: '博德之门3 第8号补丁说明与全部改动列表', url: 'https://www.gamersky.com/news/202610/1.shtml', site: '游民星空', date: '2026-10-20', summary: '官方公布第 8 号补丁的完整改动列表，修复 40 余处战斗与对话 Bug，并新增 3 个 difficulties...' },
+  { title: 'Baldur\'s Gate 3 Patch 8 full notes', url: 'https://store.steampowered.com/news/app/1086940/view/1', site: 'Steam', date: '2026-10-20', summary: 'Full changelog for Patch 8, including balance changes to early access classes and new dialogue options.' },
+  { title: '博德之门3 补丁8 更新内容汇总与玩家反馈', url: 'https://news.17173.com/content/2026-10-20/001.shtml', site: '17173', date: '2026-10-20', summary: '汇总本次补丁的更新内容，并整理了社区玩家的实测反馈与攻略调整建议。' },
+  { title: 'Steam 冬季特卖 2026 折扣名单一览', url: 'https://store.steampowered.com/sale/winter2026', site: 'Steam 商店', date: '2026-10-19', summary: '今年冬季特卖覆盖数千款游戏，包含大量 RPG 与独立佳作。' },
+];
+
+var CHAT = JSON.stringify({
+  answer: '博德之门3 的第 8 号补丁已在 10 月 20 日发布，核心是修复 40 余处战斗 Bug、调整早期职业平衡并新增对话选项。官方说明在 Steam 公告页，社区的中文汇总集中在游民星空与 17173。若关注改动清单，建议直接看 Steam 的官方 patch notes；若想看中文整理与玩家实测反馈，游民星空那篇更完整。',
+  items: [
+    { title: '博德之门3 补丁 8 官方更新说明（Steam）', url: 'https://store.steampowered.com/news/app/1086940/view/1', site: 'Steam', date: '2026-10-20', summary: '官方英文更新日志，含全部数值改动。' },
+    { title: '博德之门3 补丁8 更新汇总与玩家实测反馈', url: 'https://news.17173.com/content/2026-10-20/001.shtml', site: '17173', date: '2026-10-20', summary: '中文改动汇总 + 社区实测反馈。' },
+  ],
+});
+
+window.SAAGameNews.setFetcher(function () { return Promise.resolve({ ok: true, text: '占位' }); });
+window.SAAGameNews.setSearchProviders({
+  webSearch: function (query) {
+    return new Promise(function (resolve) {
+      setTimeout(function () {
+        resolve({ ok: true, items: WEB.map(function (w) {
+          return { title: w.title, url: w.url, site: w.site, date: w.date, summary: w.summary };
+        }) });
+      }, 220);
+    });
+  },
+  chat: function (prompt) {
+    return new Promise(function (resolve) {
+      setTimeout(function () { resolve({ ok: true, text: CHAT }); }, 420);
+    });
+  },
+});
+
+/* ---- 打开浮窗并触发一次搜索，让下拉进入「有内容」状态 ---- */
+window.SAAGameNews.openWindow();
+setTimeout(function () {
+  var input = document.querySelector('.sa-news-hs-input');
+  input.value = '博德之门 补丁';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.focus();
+}, 120);
+</script>
+</body>
+</html>
