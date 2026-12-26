@@ -40,15 +40,14 @@
 // @license      LicenseRef-MITNC-1.0
 // @updateURL    https://raw.githubusercontent.com/SmallRob/steam-ai-agent/main/steam-ai-agent.user.js
 // @downloadURL  https://raw.githubusercontent.com/SmallRob/steam-ai-agent/main/steam-ai-agent.user.js
-// 游戏热点模块（源注册表/抓取/解析/中文优先排序/聚合缓存/浮窗 UI）已抽为独立库
-// ⚠️ 走脚本猫库分发（发布即生效，无 CDN 缓存滞后）；URL 带版本号——game-news 更新发布新版本后要同步改这里的版本号。
-// @require https://scriptcat.org/lib/8636/1.3.0/Steam%20AI-%E6%B8%B8%E6%88%8F%E5%A4%B4%E6%9D%A1%E7%83%AD%E7%82%B9.js
+// 游戏热点模块（源注册表/抓取/解析/中文优先排序/聚合缓存/浮窗 UI）—— 源码随本仓维护（v1.3.0）
+// ⚠️ @require 指向本仓库 raw 文件；修改库源码后需同步提升主脚本 @version 以触发脚本管理器重新加载。
+// @require https://raw.githubusercontent.com/SmallRob/steam-ai-agent/main/libs/saa-game-news.lib.js
 
-// AI 搜索浮窗（关键字匹配 + 分组结果 + 浮窗 UI）—— 独立库，主脚本只注入数据源并挂入口按钮。
-// @require https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/libs/saa-search.lib.js
+// AI 搜索浮窗（关键字匹配 + 分组结果 + 浮窗 UI）—— 源码随本仓维护，主脚本注入数据源并挂入口按钮。
+// @require https://raw.githubusercontent.com/SmallRob/steam-ai-agent/main/libs/saa-search.lib.js
 
-
-// @resource     saaSkills https://raw.githubusercontent.com/SmallRob/steam-namespace/refs/heads/main/data/saa-skills.json
+// @resource     saaSkills https://raw.githubusercontent.com/SmallRob/steam-ai-agent/main/script_libs/saa-skills.json
 // ==/UserScript==
 
 (function () {
@@ -2998,11 +2997,11 @@
     // ============================================================
     //  Steam 规则知识库(远程 JSON 热更新 + 内置降级快照)
     //  事实来源:steam-game-docs/0-steam-rules.md
-    //  远程文件:script_libs/saa-rules-knowledge.json(纯数据,不执行任何远程代码)
+    //  远程文件:本仓库 script_libs/saa-rules-knowledge.json(纯数据,不执行任何远程代码)
     //  解析优先级:远程JSON缓存 > 内置快照
     // ============================================================
     const RULES_REMOTE_URL_DEFAULT =
-        'https://raw.githubusercontent.com/SmallRob/steam-namespace/refs/heads/main/data/saa-rules-knowledge.json';
+        'https://raw.githubusercontent.com/SmallRob/steam-ai-agent/main/script_libs/saa-rules-knowledge.json';
 
     const RULES_SNAPSHOT = {
         version: '1.1.0-snapshot',
@@ -6402,7 +6401,7 @@
     //    用 appid % 8 会让一半分片永远为空（离散度 99.9%）。见 build-index.js。
     // ⭐ story 必须用 Float64Array —— Float32 精度只有 ~7 位有效数字，
     //    3.12 会被存成 3.119999885559082，导致 SCI 分档边界错档。
-    const PC_HLTB_BASE = 'https://cdn.jsdelivr.net/gh/SmallRob/steam-namespace@main/data';
+    const PC_HLTB_BASE = 'https://raw.githubusercontent.com/SmallRob/steam-ai-agent/main/data';
     const PC_HLTB_SHARDS = 8;
     const PC_HLTB_STATE = { ready: false, loading: false, err: '', shards: [], manifest: null };
 
@@ -7062,16 +7061,16 @@
     // ============================================================
     //  v1.27.0 技能库（skills）—— agent 按需读取操作技能
     // ============================================================
-    // ⭐ 技能以 CDN 分发副本（@resource，纯 JSON）为准；取不到时退到内置最小索引。
+    // ⭐ 技能以本仓分发的 @resource JSON 资源为准；取不到时退到内置最小索引。
     //    v2.0.0 起不再依赖 data-hub 的 /skills 接口。
     const SKILLS_RESOURCE_NAME = 'saaSkills';
 
     /** 内置最小索引（② 降级）：只列技能与要点，不含正文 */
     const SKILLS_FALLBACK = {
         skills: [{
-            id: 'hub-skill',
-            title: 'data-hub 查询技能（hubq）',
-            summary: '本地 Steam 数据资产库的查询与分析技能：意图路由、where DSL、画像口径、报告产出。',
+            id: 'local-cache',
+            title: '本地缓存查询技能',
+            summary: '读取本机其他 Steam 脚本缓存与游戏数据的查询技能：意图路由、口径核对与报告产出。',
             version: 'fallback',
             sections: [],
             agentTools: ['readSkill', 'readPluginCache'],
@@ -7091,7 +7090,7 @@
     const _skillsState = { skills: null, source: null, full: false };
 
     /**
-     * 拉取技能库：① CDN @resource → ② 内置索引
+     * 拉取技能库：① 本仓 @resource → ② 内置索引
      */
     async function loadSkills(force) {
         if (_skillsState.skills && !force) return _skillsState;
@@ -7162,7 +7161,7 @@
         description: '读取本机的**操作技能库**（skills）—— 每个技能是一份「遇到这类问题该怎么用工具」的操作手册。'
             + '适合处理**复杂多步任务**（需要跨表筛选 + 交叉验证 + 出报告/图表）：先读技能拿到意图路由与口径纪律，再按路由调用工具。'
             + '典型场景：问「我的游戏库是什么画像」「帮我统计我的厂商集中度」「出一份库存盘点报告」。'
-            + '技能来源：CDN 分发副本（@resource）→ 内置最小索引。'
+            + '技能来源：本仓 @resource JSON 资源 → 内置最小索引。'
             + '⚠️ 技能只给**操作指引与口径**，不代替事实；事实仍要靠工具查。'
             + '用法：不传 name = 列出全部技能；传 name = 读全文；传 name+section = 只读某一小节；传 query = 全文检索片段。',
         parameters: {

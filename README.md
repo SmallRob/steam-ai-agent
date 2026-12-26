@@ -1,5 +1,11 @@
 # Steam AI Agent 对话智能体
 
+<p align="center">
+  <a href="https://github.com/SmallRob/steam-ai-agent">
+    <img src="assets/readme-hero.png" alt="Steam AI Agent：懂 Steam，更懂你的游戏库" width="100%">
+  </a>
+</p>
+
 > Steam 商店与社区的侧边栏 AI 助手：一个用户脚本，把 Steam 实时数据、你本机的其他 Steam 脚本缓存和通用大模型工具调用串在一起。支持 **ScriptCat / Tampermonkey** 与 **本地 MCP 服务桥**（v2.2.0+）。
 
 仓库地址：<https://github.com/SmallRob/steam-ai-agent>
@@ -47,12 +53,24 @@
 
 #### 外部依赖与联网域名
 
-脚本运行时会通过 `@require` 和 `@resource` 拉取公开依赖（需要能访问对应地址）：
+#### 运行时依赖全部随本仓自包含（不依赖其他仓库的库文件）
 
-- `scriptcat.org`：游戏头条热点库（`@require`）
-- `cdn.jsdelivr.net` / `raw.githubusercontent.com`（仓库 `SmallRob/steam-namespace`）：AI 搜索浮窗库与技能库 JSON（`@resource`）
+脚本运行时需要的功能库与静态数据文件都已放在本仓库中，`@require`、`@resource` 和脚本内的远程数据地址也统一指向本仓库 `SmallRob/steam-ai-agent` 的 `main` 分支（`raw.githubusercontent.com`）：
 
-本仓库 `libs/`、`script_libs/` 和 `data/` 中保存了对应的源码与本地快照，便于审计与开发。
+| 运行时用途 | 本仓源文件 | 加载方式 |
+|---|---|---|
+| 游戏头条热点库 v1.3.0 | `libs/saa-game-news.lib.js` | `@require` → 本仓 raw URL |
+| AI 搜索浮窗库 | `libs/saa-search.lib.js` | `@require` → 本仓 raw URL |
+| Agent 技能库 JSON | `script_libs/saa-skills.json` | `@resource saaSkills` → 本仓 raw URL |
+| 规则知识库 JSON | `script_libs/saa-rules-knowledge.json` | `GM_xmlhttpRequest` 拉取本仓 raw URL（含内置快照兜底） |
+| HLTB 主线剧情/完成度索引 | `data/hltb-index-v1.manifest.json` 与 `data/hltb-index-v1.0.json` ~ `.7.json`（共 8 个分片） | `GM_xmlhttpRequest` 按 `PC_HLTB_BASE` 从本仓 `data/` 拉取 |
+
+因此运行时不再从 `SmallRob/steam-namespace` 或 `scriptcat.org/lib` 拉取代码与数据文件。访问 `raw.githubusercontent.com` 需要网络可达（脚本头已包含 `@connect *`）；访问 Steam 官方 API 与各 AI 模型供应商域名属于正常业务网络请求。
+
+补充说明：
+
+- `script_libs/saa-skills.lib.js`、`script_libs/saa-rules-knowledge.lib.js` 是早期 GreasyFork 库形式的包装文件，**主脚本运行时不加载它们**，主脚本只读同目录的 `.json` 文件。
+- `data/plugin-contract.json` 用于描述外部协作插件的能力与分发地址（静态说明元数据），**主脚本运行时不读取该文件，也不从中下载代码**。
 
 ### 2. 首次配置
 
@@ -171,6 +189,8 @@ MCP 客户端 `tools/list` 只会看到 4 个宿主工具：
 - 对话内容和你主动调用的工具数据会发送到你选择的 AI 供应商接口；配置不同模型意味着相应请求发往不同供应商域名（脚本头部 `@connect` 已列出）。
 - 本地缓存读取（IndexedDB / `localStorage`）发生在浏览器本机，不会上传到本项目的服务器。
 - 自 v2.0.0 起，主脚本已移除 `data-hub` 远程登录和对话回流逻辑；本地使用与 MCP 桥都不需要外部中枢服务。
+- **仓库不预置 hub 数据源地址**：不附带 `data/hub-endpoint.json`，主脚本也不引用该文件或回退到硬编码 hub 域名；画像、结论、游玩时长、版本或记忆均不会回传到任何中枢。
+- 开发者如需自行接入 hub 数据源，请自行实现显式配置入口（默认空地址、默认关闭回流），并将本地地址与凭据留在本机未入库配置中，不要提交到公开仓库。
 - 脚本中的 API Key、MCP 令牌通过 GM 存储保存，**请勿在调试截图、Issue 或测试代码中泄露**。
 
 ---
@@ -214,9 +234,13 @@ ScriptCat 拦截 `.user.js` 后进入安装/更新确认页，核对版本并确
 
 将 `steam-ai-agent.user.js` 内容粘入脚本管理器编辑器保存。注意本地直接粘贴的脚本可能没有 `@downloadURL` 自动更新，后续请切回正式地址安装。
 
-#### 联调外部 `@require` 库
+#### 联调本仓 `@require` / 数据依赖
 
-主脚本运行时默认通过 `@require` 加载远端热点库和搜索库。修改本仓库 `libs/saa-game-news.lib.js` 或 `libs/saa-search.lib.js` 时，如果要测试「主脚本 + 本地新库」的组合，单元测试会直接预加载本地库（见测试 harness）；真机测试需临时在开发脚本里注入本地库或本地分发地址，不要未经发布就直接替换线上 CDN 链接。
+`@require` 与 `@resource` 指向本仓库 `raw.githubusercontent.com/.../main/...`，脚本管理器在安装/更新脚本时会拉取这些文件，并有自己的缓存：
+
+- 修改 `libs/saa-game-news.lib.js` 或 `libs/saa-search.lib.js` 后，**正式推送前要同步提升 `steam-ai-agent.user.js` 的 `@version`**，否则已安装旧版本的客户端不会重新下载 `@require`。
+- 在本地改库做单元测试时，测试 harness 直接预加载本仓 `libs/` 下的文件，不依赖 GitHub。
+- 在本地做真机联调、但改动尚未推到 GitHub 时，可把开发副本脚本头里的 `@require` 临时改成本地 HTTP 地址（如 `http://127.0.0.1:<端口>/libs/<库文件名>`）测试；推送前改回本仓正式 raw URL，并运行 `node test/self-contained-deps.test.js` 确认没有外仓引用残留。
 
 ### 3. 版本与发布约定
 
@@ -227,14 +251,10 @@ ScriptCat 拦截 `.user.js` 后进入安装/更新确认页，核对版本并确
 
 ### 4. 可选构建脚本说明
 
-`scripts/` 中的两个脚本是早期多仓工作流留下的**可选构建工具**，普通开发和使用无需运行：
+`scripts/` 中的两个脚本是早期工作流留下的**可选离线构建工具**，主脚本运行时不加载它们，普通开发和使用无需运行（运行时不依赖 `data-hub` 或任何外部仓库）：
 
 - `scripts/build-skills.js`：从外部 `data-hub/src/skills.js` 编译技能快照到 `script_libs/`。当前脚本内已随仓提供编译产物，修改技能 JSON 时需有对应外部 `data-hub` 工程或手工核对生成物一致性。
 - `scripts/seal-default-credential.mjs`：早期远程服务默认凭据的构建期密封工具，同样依赖外部 `data-hub/src/auth`。它与当前本地 MCP 桥无关，普通用户切勿将包含私钥的发布片段放入仓库。
-
-### 5. `oldversion/` 说明
-
-`oldversion/steam-ai-agent-removed-features.user.js` 仅作为历史归档保留，记录了已移除的远程数据中枢/旧功能代码，**不作为日常加载入口**。
 
 ---
 
@@ -248,9 +268,10 @@ ScriptCat 拦截 `.user.js` 后进入安装/更新确认页，核对版本并确
 npm test
 ```
 
-该命令覆盖以下 9 组可独立运行的离线套件：
+该命令覆盖以下 10 组可独立运行的离线套件：
 
 ```powershell
+node test/self-contained-deps.test.js
 node test/agent-runtime.test.js
 node test/mcp-rpc.test.js
 node --test test/mcp-adapter.test.mjs
@@ -262,7 +283,7 @@ node test/saa-auth-path.test.js
 node test/render-perf.test.js
 ```
 
-其中 MCP 相关测试还包含**变异自检**（故意移除令牌校验、origin 校验或工具白名单后，确认测试能捕获违规）和真实 stdio 子进程冒烟测试。
+其中 MCP 相关测试还包含**变异自检**（故意移除令牌校验、origin 校验或工具白名单后，确认测试能捕获违规）和真实 stdio 子进程冒烟测试。`test/self-contained-deps.test.js` 校验全部 `@require` / `@resource` / 规则 JSON / HLTB 分片都来自本仓且本地文件齐全，并含 2 项外仓引用变异自检。
 
 ### 按需运行的其他测试
 
@@ -270,7 +291,6 @@ node test/render-perf.test.js
 |---|---|
 | `test/remote-call-live.test.js` | 未设 `DS_KEY` 时执行离线断言并跳过真实模型请求；设置 `DS_KEY="<DeepSeek密钥>"`（可选 `DS_MODEL="<模型名>"`、`DS_URL="<接口URL>"`）后跑真实 DeepSeek 流式/工具调用链路 |
 | `test/live-flash-tools.js` | `DS_KEY="<DeepSeek密钥>"` 时运行真实工具调用；未设置时跳过 |
-| `test/dist-parity.test.js` | 分发副本一致性测试；默认找不到相邻分发仓时自动跳过，可用 `STEAM_NAMESPACE_DIR="<分发仓路径>"` 指定 |
 | `test/bridge-contract.test.js` / `test/bridge-writers.test.js` | 跨插件契约测试，硬编码读取原 monorepo 中其他独立插件项目（如游戏库、家庭组分析、许可分类等）的源码；单仓克隆下不属于独立门禁 |
 | `test/cross-domain-library.test.js` | 早期跨域镜像切片测试，当前源码的切片标记存在历史基线差异，暂不计入默认门禁 |
 | `test/vision-canvas.browser.test.js` | 浏览器环境视觉/Canvas 测试，配合测试页面或本地浏览器调试环境运行 |
@@ -291,14 +311,14 @@ node test/render-perf.test.js
 steam-ai-agent/
 ├── steam-ai-agent.user.js          # 主用户脚本（UI、Agent 循环、ToolRegistry、MCP RPC）
 ├── libs/                           # 独立功能库源码（游戏新闻、AI 搜索、鉴权、随仓附带的插件宿主测试库）
-├── script_libs/                    # 技能库与规则知识库 JSON 快照 / JS 包装
-├── data/                           # 插件注册契约、CDN 元数据快照（均为公开配置）
+├── script_libs/                    # @resource 技能 JSON 与规则知识 JSON（.lib.js 为未加载的历史包装）
+├── data/                           # HLTB 索引 manifest + 8 分片、插件契约元数据（不含 hub 端点）
+├── assets/readme-hero.png          # README 首图横幅
 ├── mcp-server/
 │   ├── steam-ai-agent-mcp.mjs      # 零依赖 MCP stdio 适配器（经 sctl 调用脚本）
 │   └── README.md                   # MCP 详细参数、环境变量与排错手册
 ├── test/                           # 离线单测、契约测试、浏览器测试与预览 HTML
 ├── scripts/                        # 可选历史构建脚本（依赖外部工程，见开发说明）
-├── oldversion/                     # 已移除功能的历史归档脚本（非运行入口）
 ├── package.json                    # 测试命令入口（零 npm 依赖）
 ├── LICENSE                         # MIT + NO CLAUDE (MITNC-1.0)
 └── README.md                       # 本说明

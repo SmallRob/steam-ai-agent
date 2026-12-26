@@ -321,7 +321,7 @@ ok(typeof GN.searchProviders.chat === 'function', 'setSearchProviders 注入 cha
     ok(main.includes("callWebTools('search', { query })"), '宿主 webSearch 走联网检索接口');
     ok(main.includes('callAiChat(prompt, {'), '宿主 chat 走模型 API');
     ok(main.includes('isolated: true'), '宿主 chat 用独立请求（不占用聊天通道）');
-    ok(main.includes('@require https://scriptcat.org/lib/8636/1.3.0/'), '宿主 @require 指向热点库 1.3.0');
+    ok(main.includes('@require https://raw.githubusercontent.com/SmallRob/steam-ai-agent/main/libs/saa-game-news.lib.js'), '宿主 @require 指向本仓热点库源码');
     const mainVer = (main.match(/@version\s+([\d.]+)/) || [])[1];
     ok(!!mainVer && parseFloat(mainVer) >= 1.35, `宿主版本 ${mainVer} ≥ 1.35`);
     const desc = (main.match(/@description\s+(.+)/) || [])[1] || '';

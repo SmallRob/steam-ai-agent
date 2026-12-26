@@ -30,13 +30,10 @@ function buildPayload() {
     return {
         version: '1.0.0',
         updatedAt: new Date().toISOString().slice(0, 10),
-        source: 'data-hub/skills',
+        source: 'skills',
         // ⚠️ note 写在这里（而不是手改生成物）—— 手改会在下次重新生成时丢失
-        note: 'SAA 技能库（**生成物**）—— 由 data-hub/skills/*/SKILL.md 编译而来，'
-            + '是浏览器 agent 读技能（readSkill 工具）的 CDN 兜底副本（@resource saaSkills）。'
-            + '唯一事实来源在私有仓 steam-userscripts 的 data-hub/skills/<id>/SKILL.md；'
-            + '改技能请改源文件后运行 node steam-ai-agent/scripts/build-skills.js 重新生成，'
-            + '再把本文件分发到 steam-namespace 的 data/saa-skills.json。',
+        note: 'SAA 技能库（生成物）—— 由 SKILL.md 编译并随本仓库 script_libs/saa-skills.json 分发，'
+            + '主脚本通过 @resource saaSkills 直接加载本仓文件，不再分发到外部仓库。',
         skills: loaded.skills.map((s) => ({
             id: s.id,
             title: s.title,

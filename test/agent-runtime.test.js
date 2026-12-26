@@ -2315,6 +2315,9 @@ function sseChunk(obj) {
         api.ToolRegistry.toOpenAITools().map(t => t.function.name).join(','));
     check('写端点白名单与 PAT 请求链路已移除',
         typeof api.pcHubPatRequest === 'undefined' && typeof api.pcHubRouteAllowed === 'undefined');
+    const mainScriptText = fs.readFileSync(path.join(__dirname, '../steam-ai-agent.user.js'), 'utf8');
+    check('主脚本不预置 hub 默认地址或 hub-endpoint 配置文件引用',
+        !/hub\.leansoftx\.com|hub-endpoint\.json/.test(mainScriptText));
 
     // ═══ v2.0.0 readSkill（CDN 副本 → 内置索引）═══
     console.log('\n── v2.0.0 技能库（不再依赖 data-hub）──');
@@ -2370,7 +2373,9 @@ function sseChunk(obj) {
     check('readSkill: CDN 不可用时降级到内置最小索引（仍能列出技能）',
         skFb.success === true && skFb.data.source === 'fallback' && skFb.data.skills.length === 1,
         JSON.stringify(skFb).slice(0, 200));
-    const skFbRead = await rpc('readSkill', { name: 'hub-skill', force: true });
+    check('降级技能指向本地缓存而非 data-hub',
+        skFb.data.skills[0].id === 'local-cache' && !/data-hub/.test(JSON.stringify(skFb.data.skills[0])));
+    const skFbRead = await rpc('readSkill', { name: 'local-cache', force: true });
     check('readSkill: 降级索引态读正文给出明确说明（不返回空白冒充成功）',
         skFbRead.success === false && /正文暂时取不到/.test(skFbRead.error || ''),
         skFbRead.error);
